@@ -1,0 +1,616 @@
+---
+const deviceId = import.meta.env.PUBLIC_DEVICE_ID || 'tablet-01';
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="icon" href="/favicon.ico" />
+		<link rel="apple-touch-icon" href="/app-icon.svg" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta name="generator" content={Astro.generator} />
+		<meta name="theme-color" content="#f8fafc" />
+		<title>Service Satisfaction</title>
+	</head>
+	<body>
+		<main class="shell">
+			<section class="feedback-panel" aria-labelledby="page-title">
+				<div class="topbar" aria-label="Application status">
+					<div class="brand-mark" aria-hidden="true">
+						<svg viewBox="0 0 40 40">
+							<path d="M8 10h24a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H20l-8 6v-6H8a5 5 0 0 1-5-5V15a5 5 0 0 1 5-5Z"></path>
+							<circle cx="14" cy="20" r="2"></circle>
+							<circle cx="20" cy="20" r="2"></circle>
+							<circle cx="26" cy="20" r="2"></circle>
+						</svg>
+					</div>
+					<p>Service Satisfaction</p>
+					<span>Tablet mode</span>
+				</div>
+
+				<div class="heading">
+					<p class="kicker">Service feedback</p>
+					<h1 id="page-title">How was your experience today?</h1>
+					<p class="subtitle">Tap a mood, add a short note, and we will save it instantly.</p>
+				</div>
+
+				<form id="feedback-form" class="feedback-form">
+					<input id="satisfaction-input" name="satisfaction" type="hidden" required />
+					<input id="device-id-input" name="deviceId" type="hidden" value={deviceId} />
+
+					<div class="rating-grid" role="group" aria-label="Satisfaction level">
+						<button class="rating-button rating-happy" type="button" data-rating="happy" aria-pressed="false">
+							<span class="face" aria-hidden="true">😊</span>
+							<span class="rating-label">Happy</span>
+						</button>
+
+						<button class="rating-button rating-normal" type="button" data-rating="normal" aria-pressed="false">
+							<span class="face" aria-hidden="true">😐</span>
+							<span class="rating-label">Normal</span>
+						</button>
+
+						<button class="rating-button rating-sad" type="button" data-rating="sad" aria-pressed="false">
+							<span class="face" aria-hidden="true">😞</span>
+							<span class="rating-label">Sad</span>
+						</button>
+					</div>
+
+					<label class="review-field" for="review">
+						<span>Tell us more</span>
+						<textarea id="review" name="review" maxlength="1000" rows="5" placeholder="Write your review here"></textarea>
+					</label>
+
+					<div class="actions">
+						<p id="form-status" class="status" role="status" aria-live="polite"></p>
+						<button id="submit-button" class="submit-button" type="submit" disabled>Submit review</button>
+					</div>
+				</form>
+
+			</section>
+		</main>
+
+		<script>
+			const form = document.querySelector('#feedback-form');
+			const satisfactionInput = document.querySelector('#satisfaction-input');
+			const deviceIdInput = document.querySelector('#device-id-input');
+			const reviewInput = document.querySelector('#review');
+			const statusText = document.querySelector('#form-status');
+			const submitButton = document.querySelector('#submit-button');
+			const ratingButtons = Array.from(document.querySelectorAll('.rating-button'));
+
+			function setStatus(message, type = 'neutral') {
+				if (!(statusText instanceof HTMLElement)) return;
+				statusText.textContent = message;
+				statusText.dataset.type = type;
+			}
+
+			ratingButtons.forEach((button) => {
+				button.addEventListener('click', () => {
+					if (!(button instanceof HTMLButtonElement)) return;
+					if (!(satisfactionInput instanceof HTMLInputElement)) return;
+					if (!(submitButton instanceof HTMLButtonElement)) return;
+
+					const rating = button.dataset.rating || '';
+					satisfactionInput.value = rating;
+					ratingButtons.forEach((item) => {
+						item.classList.toggle('is-selected', item === button);
+						item.setAttribute('aria-pressed', item === button ? 'true' : 'false');
+					});
+					submitButton.disabled = false;
+					setStatus('');
+				});
+			});
+
+			form?.addEventListener('submit', async (event) => {
+				event.preventDefault();
+
+				if (!(satisfactionInput instanceof HTMLInputElement)) return;
+				if (!(deviceIdInput instanceof HTMLInputElement)) return;
+				if (!(reviewInput instanceof HTMLTextAreaElement)) return;
+				if (!(submitButton instanceof HTMLButtonElement)) return;
+				if (!(form instanceof HTMLFormElement)) return;
+
+				const satisfaction = satisfactionInput.value;
+				if (!satisfaction) {
+					setStatus('Please choose a satisfaction option first.', 'error');
+					return;
+				}
+
+				submitButton.disabled = true;
+				submitButton.textContent = 'Saving...';
+				submitButton.classList.add('is-saving');
+				setStatus('Saving your review...', 'neutral');
+
+				try {
+					const response = await fetch('/api/reviews', {
+						method: 'POST',
+						headers: {
+							'Content-Type': 'application/json'
+						},
+						body: JSON.stringify({
+							satisfaction,
+							review: reviewInput.value,
+							deviceId: deviceIdInput.value
+						})
+					});
+
+					if (!response.ok) {
+						throw new Error('Request failed');
+					}
+
+					window.location.assign('/thank-you');
+				} catch {
+					setStatus('Could not save the review. Please check the connection and try again.', 'error');
+					submitButton.disabled = false;
+					submitButton.textContent = 'Submit review';
+					submitButton.classList.remove('is-saving');
+				}
+			});
+		</script>
+	</body>
+</html>
+
+<style>
+	:root {
+		--surface: rgba(255, 255, 255, 0.94);
+		--ink: #172033;
+		--muted: #56657a;
+		--line: #d9e1ea;
+		--accent: #319795;
+		--ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+		--ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+		color-scheme: light;
+		font-family:
+			Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		background: #f8fafc;
+		color: var(--ink);
+	}
+
+	* {
+		box-sizing: border-box;
+	}
+
+	body {
+		min-height: 100vh;
+		margin: 0;
+		background:
+			linear-gradient(160deg, rgba(49, 151, 149, 0.1), transparent 36rem),
+			linear-gradient(140deg, #f8fafc 0%, #eef2f7 52%, #fbfcf8 100%);
+	}
+
+	button,
+	textarea {
+		font: inherit;
+	}
+
+	.shell {
+		display: grid;
+		min-height: 100vh;
+		padding: max(24px, env(safe-area-inset-top)) max(32px, env(safe-area-inset-right))
+			max(24px, env(safe-area-inset-bottom)) max(32px, env(safe-area-inset-left));
+		align-items: start;
+		justify-items: center;
+	}
+
+	.feedback-panel {
+		display: grid;
+		width: min(100%, 1180px);
+		min-height: calc(100vh - 48px);
+		padding: 0;
+		grid-template-rows: auto auto 1fr;
+		animation: panel-enter 520ms var(--ease-out) both;
+	}
+
+	.topbar {
+		display: grid;
+		grid-template-columns: auto 1fr auto;
+		align-items: center;
+		gap: 12px;
+		margin-bottom: clamp(18px, 3vw, 30px);
+		color: #2d425d;
+	}
+
+	.brand-mark {
+		display: grid;
+		width: 44px;
+		aspect-ratio: 1;
+		border-radius: 8px;
+		background: #172033;
+		color: #ffffff;
+		place-items: center;
+	}
+
+	.brand-mark svg {
+		width: 27px;
+		fill: currentColor;
+	}
+
+	.brand-mark circle {
+		fill: #172033;
+	}
+
+	.topbar p {
+		margin: 0;
+		font-size: 1rem;
+		font-weight: 900;
+	}
+
+	.topbar span {
+		border: 1px solid rgba(49, 151, 149, 0.22);
+		border-radius: 999px;
+		padding: 8px 12px;
+		background: rgba(49, 151, 149, 0.08);
+		color: #2f736f;
+		font-size: 0.85rem;
+		font-weight: 900;
+	}
+
+	.heading {
+		margin: 0 auto clamp(18px, 3.5vw, 30px);
+		max-width: 860px;
+		text-align: center;
+	}
+
+	.kicker {
+		margin: 0 0 10px;
+		color: #3b7f7b;
+		font-size: 0.95rem;
+		font-weight: 800;
+		text-transform: uppercase;
+	}
+
+	h1,
+	h2,
+	p {
+		margin-top: 0;
+	}
+
+	h1 {
+		margin-bottom: 12px;
+		font-size: clamp(2.65rem, 5.2vw, 4.8rem);
+		line-height: 1.02;
+		letter-spacing: 0;
+	}
+
+	.subtitle {
+		margin-bottom: 0;
+		color: var(--muted);
+		font-size: clamp(1.05rem, 2vw, 1.3rem);
+		line-height: 1.45;
+	}
+
+	.feedback-form {
+		display: grid;
+		gap: clamp(16px, 2.8vw, 24px);
+	}
+
+	.rating-grid {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: clamp(14px, 2vw, 24px);
+		animation: content-rise 560ms var(--ease-out) 80ms both;
+	}
+
+	.rating-button {
+		position: relative;
+		overflow: hidden;
+		display: grid;
+		min-height: clamp(170px, 22vh, 250px);
+		padding: clamp(18px, 3vw, 30px) 18px;
+		border: 2px solid transparent;
+		border-radius: 8px;
+		background: rgba(255, 255, 255, 0.52);
+		color: var(--ink);
+		cursor: pointer;
+		place-items: center;
+		transition:
+			background 180ms var(--ease-standard),
+			border-color 180ms var(--ease-standard),
+			box-shadow 180ms var(--ease-standard),
+			transform 180ms var(--ease-standard);
+		will-change: transform;
+	}
+
+	.rating-button::after {
+		position: absolute;
+		inset: auto 18px 18px;
+		height: 4px;
+		border-radius: 999px;
+		background: var(--rating-color);
+		content: "";
+		opacity: 0;
+		transform: scaleX(0.5);
+		transform-origin: center;
+		transition:
+			opacity 180ms var(--ease-standard),
+			transform 220ms var(--ease-out);
+	}
+
+	.rating-button:focus-visible {
+		outline: 4px solid rgba(49, 151, 149, 0.32);
+		outline-offset: 4px;
+	}
+
+	.rating-button:hover {
+		transform: translateY(-3px);
+		background: rgba(255, 255, 255, 0.76);
+		box-shadow: 0 18px 44px rgba(26, 36, 55, 0.08);
+	}
+
+	.rating-button:active {
+		transform: translateY(0) scale(0.985);
+	}
+
+	.rating-button.is-selected {
+		border-color: var(--rating-color);
+		background: var(--rating-bg);
+		box-shadow: 0 18px 48px var(--rating-shadow);
+		transform: translateY(-4px);
+	}
+
+	.rating-button.is-selected::after {
+		opacity: 1;
+		transform: scaleX(1);
+	}
+
+	.rating-button.is-selected .face {
+		animation: select-pop 320ms var(--ease-out) both;
+	}
+
+	.rating-happy {
+		--rating-color: #1f9d62;
+		--rating-bg: #ecfdf3;
+		--rating-shadow: rgba(31, 157, 98, 0.2);
+	}
+
+	.rating-normal {
+		--rating-color: #c28417;
+		--rating-bg: #fff8df;
+		--rating-shadow: rgba(194, 132, 23, 0.2);
+	}
+
+	.rating-sad {
+		--rating-color: #d14a4a;
+		--rating-bg: #fff0f0;
+		--rating-shadow: rgba(209, 74, 74, 0.2);
+	}
+
+	.face {
+		display: grid;
+		width: min(56%, 148px);
+		aspect-ratio: 1;
+		font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", emoji, sans-serif;
+		font-size: clamp(4.4rem, 8vw, 7rem);
+		line-height: 1;
+		place-items: center;
+		text-shadow: 0 18px 38px rgba(26, 36, 55, 0.14);
+		transition: transform 180ms var(--ease-standard);
+	}
+
+	.rating-label {
+		font-size: clamp(1.55rem, 2.8vw, 2.2rem);
+		font-weight: 900;
+	}
+
+	.review-field {
+		display: grid;
+		gap: 10px;
+		color: #2c384d;
+		font-size: 1.1rem;
+		font-weight: 800;
+		animation: content-rise 560ms var(--ease-out) 140ms both;
+	}
+
+	textarea {
+		width: 100%;
+		min-height: clamp(118px, 16vh, 160px);
+		resize: vertical;
+		border: 2px solid rgba(86, 101, 122, 0.18);
+		border-radius: 8px;
+		padding: 18px 20px;
+		background: rgba(255, 255, 255, 0.78);
+		color: var(--ink);
+		font-size: clamp(1.1rem, 2vw, 1.35rem);
+		line-height: 1.5;
+		transition:
+			border-color 180ms var(--ease-standard),
+			box-shadow 180ms var(--ease-standard);
+	}
+
+	textarea:focus {
+		border-color: var(--accent);
+		outline: 4px solid rgba(49, 151, 149, 0.18);
+		box-shadow: 0 16px 36px rgba(26, 36, 55, 0.08);
+	}
+
+	.actions {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		align-items: center;
+		gap: 18px;
+	}
+
+	.status {
+		min-height: 1.5em;
+		margin: 0;
+		color: var(--muted);
+		font-size: 1rem;
+		font-weight: 700;
+	}
+
+	.status[data-type="error"] {
+		color: #b42318;
+	}
+
+	.submit-button {
+		min-width: 230px;
+		min-height: 64px;
+		border: 0;
+		border-radius: 8px;
+		background: #172033;
+		color: #ffffff;
+		cursor: pointer;
+		font-size: 1.1rem;
+		font-weight: 800;
+		transition:
+			background 180ms var(--ease-standard),
+			box-shadow 180ms var(--ease-standard),
+			transform 180ms var(--ease-standard);
+	}
+
+	.submit-button:hover:not(:disabled) {
+		background: #24314a;
+		transform: translateY(-1px);
+		box-shadow: 0 16px 36px rgba(23, 32, 51, 0.18);
+	}
+
+	.submit-button:active:not(:disabled) {
+		transform: translateY(0) scale(0.99);
+	}
+
+	.submit-button:disabled {
+		background: #aeb8c7;
+		cursor: not-allowed;
+	}
+
+	.submit-button.is-saving {
+		background: #2f736f;
+		cursor: progress;
+	}
+
+	@keyframes panel-enter {
+		from {
+			opacity: 0;
+			transform: translateY(18px) scale(0.985);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0) scale(1);
+		}
+	}
+
+	@keyframes content-rise {
+		from {
+			opacity: 0;
+			transform: translateY(14px);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0);
+		}
+	}
+
+	@keyframes select-pop {
+		0% {
+			transform: scale(1);
+		}
+		55% {
+			transform: scale(1.08);
+		}
+		100% {
+			transform: scale(1);
+		}
+	}
+
+	@media (max-width: 760px) {
+		.shell {
+			padding: 16px;
+		}
+
+		.feedback-panel {
+			min-height: calc(100vh - 32px);
+			padding: 0;
+		}
+
+		.topbar {
+			grid-template-columns: auto 1fr;
+		}
+
+		.topbar span {
+			grid-column: 1 / -1;
+			justify-self: start;
+		}
+
+		.rating-grid {
+			grid-template-columns: 1fr;
+		}
+
+		.rating-button {
+			grid-template-columns: 104px 1fr;
+			min-height: 128px;
+			padding: 20px;
+			justify-items: start;
+			text-align: left;
+		}
+
+		.face {
+			width: 96px;
+			font-size: 4.5rem;
+		}
+
+		.actions {
+			grid-template-columns: 1fr;
+		}
+
+		.submit-button {
+			width: 100%;
+		}
+	}
+
+	@media (min-width: 761px) and (max-height: 850px) {
+		.shell {
+			padding-block: 20px;
+		}
+
+		.feedback-panel {
+			min-height: calc(100vh - 40px);
+		}
+
+		.topbar {
+			margin-bottom: 16px;
+		}
+
+		.heading {
+			margin-bottom: 18px;
+		}
+
+		h1 {
+			font-size: clamp(2.4rem, 4.6vw, 4.15rem);
+		}
+
+		.subtitle {
+			font-size: 1.08rem;
+		}
+
+		.feedback-form {
+			gap: 14px;
+		}
+
+		.rating-button {
+			min-height: 190px;
+			padding-block: 18px;
+		}
+
+		.face {
+			font-size: clamp(4rem, 7vw, 5.8rem);
+		}
+
+		textarea {
+			min-height: 104px;
+		}
+
+		.submit-button {
+			min-height: 58px;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		* {
+			animation-duration: 0.01ms !important;
+			animation-iteration-count: 1 !important;
+			scroll-behavior: auto !important;
+			transition-duration: 0.01ms !important;
+		}
+	}
+</style>
